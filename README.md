@@ -249,7 +249,7 @@ else:
     print_period_summary(result)
 ```
 
-See `examples/example_ecb_rate.py` for a complete runnable script.
+See `examples/example_ecb_rate_monthly_withdrawals.py` for a complete runnable script.
 
 ## Frequency Parameter
 
@@ -307,7 +307,7 @@ marketecbanalysis/
 │   └── index.md
 │
 ├── examples/
-│   ├── example_ecb_rate.py
+│   ├── example_ecb_rate_monthly_withdrawals.py
 │   └── example_sp500_vs_bitcoin.py
 │
 ├── src/

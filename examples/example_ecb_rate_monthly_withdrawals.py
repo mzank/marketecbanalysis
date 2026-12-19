@@ -1,9 +1,9 @@
 """
-Example script: ECB deposit facility interest calculation.
+Example script: ECB deposit interest with monthly withdrawals.
 
 This example demonstrates how to use the ``marketecbanalysis`` package
-to load ECB deposit facility rate data, compute accrued interest over
-a configured period, and print interest summaries.
+to load ECB deposit facility rate data, compute accrued interest on a
+principal with monthly withdrawals, and print interest summaries.
 
 The script performs the following steps:
 
@@ -37,11 +37,11 @@ def print_latest_rate(data: pd.DataFrame) -> None:
 
 def main() -> None:
     """
-    Run an ECB deposit facility interest calculation.
+    Run an ECB deposit interest calculation with monthly withdrawals.
 
     The function loads ECB deposit rate data, computes daily accrued
-    interest for the configured principal and period, and prints summary
-    tables including tax and withdrawals.
+    interest for the configured principal and period, including a
+    monthly withdrawal, and prints summary tables with tax and withdrawals.
     """
     principal = 67_500.0
     start_date = "2022-08-06"
