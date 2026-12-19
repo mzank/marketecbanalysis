@@ -11,7 +11,7 @@ Public API:
     - DataFetcher: Load and manage multiple financial assets
     - Asset: Analyze and visualize individual asset performance
     - DepositRateSeries: Load and cache ECB deposit facility rate data
-    - calculate_daily_interest: Compound daily interest with ECB rates
+    - calculate_daily_interest: Compound daily interest with dated balance changes
     - print_period_summary: Print period summary for interest calculations
     - print_month_starts: Print month-start states for interest calculations
 """

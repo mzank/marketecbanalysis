@@ -5,6 +5,7 @@ This module defines DepositRateSeries, which encapsulates downloading,
 caching, and access to the ECB deposit facility rate series.
 """
 
+import math
 from hashlib import sha256
 from io import StringIO
 
@@ -183,6 +184,7 @@ def calculate_daily_interest(
     tax_rate: float = 0.25,
     withdrawal_amount: float = 0.0,
     withdrawal_day: int = 20,
+    balance_changes: list[tuple[TimestampConvertibleTypes, float]] | None = None,
 ) -> pd.DataFrame:
     """Compound the daily interest on a principal over a period.
 
@@ -204,8 +206,11 @@ def calculate_daily_interest(
     ``tax_rate``; the tax is deducted at the same time. On
     ``withdrawal_day`` of every month, ``withdrawal_amount`` is
     subtracted from the balance, which also reduces the interest basis
-    for the remaining days of that month. Monthly credited interest,
-    tax, withdrawals, and the balance are rounded to 2 decimal places;
+    for the remaining days of that month. Optional one-off balance
+    changes from ``balance_changes`` are applied on their date after
+    the monthly credit/tax and withdrawal, but before that day's
+    interest is accrued. Monthly credited interest, tax, withdrawals,
+    balance changes, and the balance are rounded to 2 decimal places;
     daily interest accrues at full precision within the month.
 
     Parameters
@@ -227,15 +232,22 @@ def calculate_daily_interest(
         Amount subtracted from the balance each month.
     withdrawal_day : int, default 20
         Day of the month on which the withdrawal is made.
+    balance_changes : list of (date, amount) tuples, optional
+        One-off changes to the balance. Positive amounts are added,
+        negative amounts reduce the balance. Entries for the same date
+        are summed; dates outside the period are ignored. A negative
+        resulting balance is allowed.
 
     Returns
     -------
     pd.DataFrame
         One row per calendar day, indexed by date, with the columns
         ``rate`` (annual rate in percent), ``daily_interest``, ``tax``,
-        ``withdrawal``, ``balance`` (principal plus credited interest
-        minus tax and withdrawals; interest accrued in the current,
-        not yet credited month is excluded), ``cumulative_interest``
+        ``withdrawal``, ``balance_change`` (net signed one-off change
+        applied on that date), ``balance`` (principal plus credited
+        interest, tax, withdrawals, and balance changes; interest
+        accrued in the current, not yet credited month is excluded),
+        ``cumulative_interest``
         (gross interest accrued), ``cumulative_tax``,
         ``cumulative_withdrawals`` and ``net_interest``. Monetary
         columns are rounded to 2 decimal places.
@@ -262,6 +274,24 @@ def calculate_daily_interest(
     if start > end:
         raise ValueError("start_date must be on or before end_date")
 
+    changes: dict[pd.Timestamp, float] = {}
+    for change_date, amount in balance_changes or []:
+        try:
+            change_ts = pd.Timestamp(change_date)
+            change_amount = float(amount)
+        except (TypeError, ValueError) as exc:
+            raise ValueError(
+                f"balance change date or amount is invalid: "
+                f"{change_date!r}, {amount!r}"
+            ) from exc
+        if pd.isna(change_ts) or not math.isfinite(change_amount):
+            raise ValueError(
+                f"balance change date or amount is invalid: "
+                f"{change_date!r}, {amount!r}"
+            )
+        if start <= change_ts <= end:
+            changes[change_ts] = changes.get(change_ts, 0.0) + change_amount
+
     # Build a daily index and include the rate history before the start so the
     # last rate before the period can be carried into it.
     daily_index = pd.date_range(start, end, freq="D")
@@ -276,6 +306,7 @@ def calculate_daily_interest(
     # Accrue interest daily without compounding. On the first of each month,
     # credit the prior month's interest to the balance and deduct tax on it.
     # On the configured day of each month, subtract the monthly withdrawal.
+    # One-off balance changes are applied before the day's interest is accrued.
     balance = round(float(principal), 2)
     month_interest = 0.0
     total_interest = 0.0
@@ -284,6 +315,7 @@ def calculate_daily_interest(
     interests = []
     taxes = []
     withdrawals = []
+    balance_change_values = []
     balances = []
     cumulative_interests = []
     cumulative_taxes = []
@@ -307,6 +339,10 @@ def calculate_daily_interest(
             balance = round(balance - withdrawal, 2)
             total_withdrawn += withdrawal
 
+        change = round(changes.get(ts, 0.0), 2)
+        if change != 0.0:
+            balance = round(balance + change, 2)
+
         interest = balance * rate / 100 / day_count
         month_interest += interest
         total_interest += interest
@@ -314,6 +350,7 @@ def calculate_daily_interest(
         interests.append(interest)
         taxes.append(tax)
         withdrawals.append(withdrawal)
+        balance_change_values.append(change)
         balances.append(balance)
         cumulative_interests.append(total_interest)
         cumulative_taxes.append(total_tax)
@@ -326,6 +363,7 @@ def calculate_daily_interest(
             "daily_interest": interests,
             "tax": taxes,
             "withdrawal": withdrawals,
+            "balance_change": balance_change_values,
             "balance": balances,
             "cumulative_interest": cumulative_interests,
             "cumulative_tax": cumulative_taxes,
@@ -340,6 +378,7 @@ def calculate_daily_interest(
         "daily_interest",
         "tax",
         "withdrawal",
+        "balance_change",
         "balance",
         "cumulative_interest",
         "cumulative_tax",

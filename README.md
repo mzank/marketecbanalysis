@@ -45,6 +45,7 @@ Financial asset and ECB deposit-rate analysis toolkit for Python.
   - Daily accrued interest
   - Monthly crediting with tax
   - Optional monthly withdrawals
+  - One-off dated balance changes
 - Multi-panel asset visualization
 - Concurrent data fetching
 
@@ -238,6 +239,10 @@ else:
         start_date="2022-08-06",
         end_date="2027-04-19",
         withdrawal_amount=1250.0,
+        balance_changes=[
+            ("2023-01-15", 10_000.0),  # add to the balance
+            ("2024-03-20", -5_000.0),  # reduce the balance
+        ],
     )
 
     print_month_starts(result)
