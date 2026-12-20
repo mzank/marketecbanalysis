@@ -21,6 +21,7 @@ Financial asset and ECB deposit-rate analysis toolkit for Python.
 - [Installation](#installation)
 - [Command Line Usage (CLI)](#command-line-usage-cli)
 - [Python API Example](#python-api-example)
+- [ECB Deposit Interest Examples](#ecb-deposit-interest-examples)
 - [Frequency Parameter](#frequency-parameter)
 - [Generated Plots](#generated-plots)
 - [Project Structure](#project-structure)
@@ -211,7 +212,9 @@ sp500.plot_asset_stats(
 )
 ```
 
-## ECB Deposit Rate Example
+## ECB Deposit Interest Examples
+
+Both scenarios start by loading the ECB deposit facility rate series:
 
 ```python
 from marketecbanalysis import (
@@ -229,7 +232,13 @@ series = DepositRateSeries(
     cache_manager=CacheManager(),
 )
 series.fetch()
+```
 
+### Principal with monthly withdrawals
+
+This scenario starts with a principal and withdraws a fixed amount on the configured day of each month:
+
+```python
 if series.df is None:
     print("No ECB deposit rate data available.")
 else:
@@ -239,10 +248,6 @@ else:
         start_date="2022-08-06",
         end_date="2027-04-19",
         withdrawal_amount=1250.0,
-        balance_changes=[
-            ("2023-01-15", 10_000.0),  # add to the balance
-            ("2024-03-20", -5_000.0),  # reduce the balance
-        ],
     )
 
     print_month_starts(result)
@@ -250,6 +255,33 @@ else:
 ```
 
 See `examples/example_ecb_rate_monthly_withdrawals.py` for a complete runnable script.
+
+### Transaction account with dated balance changes
+
+This scenario starts with an opening balance, has no recurring monthly withdrawal, and applies one-off deposits and withdrawals on specific dates. Each day's interest is calculated after that day's balance change:
+
+```python
+if series.df is None:
+    print("No ECB deposit rate data available.")
+else:
+    result = calculate_daily_interest(
+        principal=3_712.02,
+        data=series.df,
+        start_date="2026-01-01",
+        end_date="2026-12-19",
+        withdrawal_amount=0.0,
+        balance_changes=[
+            ("2026-04-03", -8.61),  # withdrawal
+            ("2026-06-04", -283.54),  # withdrawal
+            ("2026-06-15", 557.07),  # deposit
+        ],
+    )
+
+    print_month_starts(result)
+    print_period_summary(result)
+```
+
+See `examples/example_ecb_rate_transaction_account.py` for a complete runnable script.
 
 ## Frequency Parameter
 
@@ -308,6 +340,7 @@ marketecbanalysis/
 │
 ├── examples/
 │   ├── example_ecb_rate_monthly_withdrawals.py
+│   ├── example_ecb_rate_transaction_account.py
 │   └── example_sp500_vs_bitcoin.py
 │
 ├── src/

@@ -60,7 +60,7 @@ The toolkit can load the ECB deposit facility rate (ECB Data Portal, `FM.D.U2.EU
 - **Withdrawals & output**: `withdrawal_amount` is subtracted on `withdrawal_day` each month (before that day's interest). The result is a daily DataFrame indexed by `date` with `rate`, `daily_interest`, `tax`, `withdrawal`, `balance_change`, `balance`, `cumulative_interest`, `cumulative_tax`, `cumulative_withdrawals`, and `net_interest` (monetary columns rounded to 2 decimals). Invalid inputs (negative amounts, invalid day/rates, inverted dates, empty/invalid rate data) raise `ValueError`.
 - **One-off balance changes**: `balance_changes` accepts `(date, amount)` tuples; positive amounts are added and negative amounts reduce the balance. Changes are applied on their date before that day's interest is accrued, after monthly interest crediting/taxing and the monthly withdrawal. Entries with the same date are summed, dates outside the period are ignored, and a negative resulting balance is allowed. The signed amount applied on each day appears in `balance_change`.
 
-See `examples/example_ecb_rate_monthly_withdrawals.py` for a complete runnable script.
+See `examples/example_ecb_rate_monthly_withdrawals.py` for a principal with monthly withdrawals, and `examples/example_ecb_rate_transaction_account.py` for a transaction account with one-off dated balance changes.
 
 ## Interface Options
 
