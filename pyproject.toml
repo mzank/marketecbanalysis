@@ -33,7 +33,7 @@ classifiers = [
 ]
 
 dependencies = [
-    "pandas>=2.0",
+    "pandas>=2.2",
     "numpy>=1.24",
     "matplotlib>=3.7",
     "yfinance>=0.2",

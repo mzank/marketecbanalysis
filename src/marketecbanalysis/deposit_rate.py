@@ -280,8 +280,8 @@ def calculate_daily_interest(
     credited to the balance only on the first day of the next month,
     net of tax. Within a month, interest is therefore calculated on the
     same balance until a withdrawal reduces it. Rates are carried
-    forward over weekends and holidays, so every calendar day gets the
-    rate that was in effect on that day.
+    forward over missing days and backfilled when a period starts before
+    the first observation, so every calendar day gets a rate.
 
     On the first day of every month, the interest accrued during the
     previous month is credited to the balance and taxed at
