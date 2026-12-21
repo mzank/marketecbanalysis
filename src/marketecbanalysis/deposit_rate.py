@@ -45,6 +45,11 @@ def _normalize_rate_data(data: pd.DataFrame) -> pd.DataFrame:
     return normalized
 
 
+def _effective_day(date: pd.Timestamp, day: int) -> int:
+    """Return ``day`` clamped to the last day of ``date``'s month."""
+    return min(day, date.days_in_month)
+
+
 class DepositRateSeries:
     """Represent the ECB deposit facility rate series with local caching."""
 
@@ -283,8 +288,10 @@ def calculate_daily_interest(
     ``tax_rate``; the tax is deducted at the same time. On
     ``withdrawal_day`` of every month, ``withdrawal_amount`` is
     subtracted from the balance. On ``deposit_day`` of every month,
-    ``deposit_amount`` is added to the balance. Optional one-off
-    balance changes from ``balance_changes`` are applied on their date
+    ``deposit_amount`` is added to the balance. If either configured day
+    does not exist in a month, the event is applied on that month's last
+    day. Optional one-off balance changes from ``balance_changes`` are
+    applied on their date
     after the monthly credit/tax, withdrawal, and deposit, but before
     that day's interest is accrued. Monthly credited interest, tax,
     withdrawals, deposits, balance changes, and the balance are rounded
@@ -309,16 +316,19 @@ def calculate_daily_interest(
     withdrawal_amount : float, default 0.0
         Amount subtracted from the balance each month.
     withdrawal_day : int, default 20
-        Day of the month on which the withdrawal is made.
+        Day of the month on which the withdrawal is made. If the month has
+        fewer days, the withdrawal is made on its last day.
     deposit_amount : float, default 0.0
         Amount added to the balance each month.
     deposit_day : int, default 1
-        Day of the month on which the deposit is made.
+        Day of the month on which the deposit is made. If the month has
+        fewer days, the deposit is made on its last day.
     balance_changes : sequence of (date, amount) tuples, optional
         One-off changes to the balance. Positive amounts are added,
-        negative amounts reduce the balance. Entries for the same date
-        are summed; dates outside the period are ignored. A negative
-        resulting balance is allowed.
+        negative amounts reduce the balance. Dates with a time component
+        are normalized to midnight and still apply on that calendar day.
+        Entries for the same date are summed; dates outside the period are
+        ignored. A negative resulting balance is allowed.
 
     Returns
     -------
@@ -376,6 +386,7 @@ def calculate_daily_interest(
                 f"balance change date or amount is invalid: "
                 f"{change_date!r}, {amount!r}"
             )
+        change_ts = change_ts.normalize()
         if start <= change_ts <= end:
             changes[change_ts] = changes.get(change_ts, 0.0) + change_amount
 
@@ -392,9 +403,9 @@ def calculate_daily_interest(
 
     # Accrue interest daily without compounding. On the first of each month,
     # credit the prior month's interest to the balance and deduct tax on it.
-    # On the configured day of each month, subtract the monthly withdrawal
-    # and add the monthly deposit. One-off balance changes are applied before
-    # the day's interest is accrued.
+    # On the configured day of each month (or the last day when it is shorter),
+    # subtract the monthly withdrawal and add the monthly deposit. One-off
+    # balance changes are applied before the day's interest is accrued.
     balance = round(float(principal), 2)
     month_interest = 0.0
     total_interest = 0.0
@@ -425,13 +436,13 @@ def calculate_daily_interest(
             month_interest = 0.0
 
         withdrawal = 0.0
-        if ts.day == withdrawal_day:
+        if ts.day == _effective_day(ts, withdrawal_day):
             withdrawal = round(withdrawal_amount, 2)
             balance = round(balance - withdrawal, 2)
             total_withdrawn += withdrawal
 
         deposit = 0.0
-        if ts.day == deposit_day:
+        if ts.day == _effective_day(ts, deposit_day):
             deposit = round(deposit_amount, 2)
             balance = round(balance + deposit, 2)
             total_deposited += deposit

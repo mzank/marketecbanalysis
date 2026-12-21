@@ -18,7 +18,7 @@ ECB Settings:
 
 | Setting          | Default                         | Description                   |
 | ---------------- | ------------------------------- | ----------------------------- |
-| DEPOSIT_RATE_URL | ECB Data Portal `D.U2...DFR.LEV`| ECB deposit rate series URL.  |
+| DEPOSIT_RATE_URL | `FM/D.U2.EUR.4F.KR.DFR.LEV`     | ECB deposit rate series URL.  |
 | REQUEST_TIMEOUT  | 30.0                            | HTTP timeout in seconds.      |
 | ECB_CACHE_NAME   | "ecb_deposit_facility_rate"     | Cache key base for ECB data.  |
 """

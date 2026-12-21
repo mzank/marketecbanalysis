@@ -4,6 +4,10 @@ Caching utilities for storing and retrieving historical market data.
 This module defines the CacheManager class, which stores price data
 locally in Parquet format and validates cache freshness and schema
 versioning.
+
+Configuration constants are imported from ``marketecbanalysis.config`` when
+this module is loaded; changing them afterwards does not affect an already
+imported CacheManager.
 """
 
 import os
@@ -24,8 +28,9 @@ class CacheManager:
     Notes
     -----
     ``cache_dir`` and ``schema_version`` are per-instance settings.
-    Freshness thresholds and parquet I/O use module-level config
-    constants (``CACHE_MAX_AGE``, ``PARQUET_ENGINE``) as a global policy.
+    ``CACHE_MAX_AGE`` and ``PARQUET_ENGINE`` are imported from
+    ``marketecbanalysis.config`` when this module is loaded, so later
+    changes to that module are not reflected in an existing instance.
     """
 
     def __init__(
@@ -44,8 +49,9 @@ class CacheManager:
         Notes
         -----
         Only cache location and schema version are configured per instance.
-        Cache freshness and parquet engine behavior are controlled globally
-        via ``marketecbanalysis.config``.
+        Freshness thresholds and the parquet engine come from
+        ``marketecbanalysis.config`` at module import time, not dynamically
+        at each call.
         """
 
         self.cache_dir = cache_dir
@@ -74,10 +80,10 @@ class CacheManager:
         Determine whether cached price data is current by observation date.
 
         Freshness is determined by comparing the most recent date
-        in the dataset to the latest business day. The allowed lag uses
-        the global ``CACHE_MAX_AGE`` policy from ``marketecbanalysis.config``.
-        Use this for market price series; for file-age freshness use
-        :meth:`is_cache_file_fresh`.
+        in the dataset to the latest business day. The allowed lag is the
+        ``CACHE_MAX_AGE`` value imported from ``marketecbanalysis.config``
+        when this module was loaded. Use this for market price series; for
+        file-age freshness use :meth:`is_cache_file_fresh`.
 
         Parameters
         ----------
@@ -105,15 +111,15 @@ class CacheManager:
 
         This is a generic file-age freshness check for cached datasets that do
         not use the price-series business-day freshness policy. The default
-        max age follows the global ``CACHE_MAX_AGE`` policy from
-        ``marketecbanalysis.config``. Use :meth:`is_price_data_fresh` for market
-        price observations.
+        ``max_age_days`` is the ``CACHE_MAX_AGE`` value imported from
+        ``marketecbanalysis.config`` at module import time. Use
+        :meth:`is_price_data_fresh` for market price observations.
 
         Parameters
         ----------
         name : str
             Cache key (e.g. a ticker symbol or dataset name).
-        max_age_days : int, default CACHE_MAX_AGE
+        max_age_days : int, default CACHE_MAX_AGE (value at import time)
             Maximum allowed age of the cache file in days.
 
         Returns

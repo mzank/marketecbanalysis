@@ -10,6 +10,7 @@ visualizations for financial analysis.
 Public API:
     - DataFetcher: Load and manage multiple financial assets
     - Asset: Analyze and visualize individual asset performance
+    - CacheManager: Local Parquet-based cache for market and ECB data
     - DepositRateSeries: Load and cache ECB deposit facility rate data
     - calculate_daily_interest: Compound interest with monthly deposits and dated balance changes
     - print_period_summary: Print period summary for interest calculations

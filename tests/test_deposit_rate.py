@@ -292,6 +292,66 @@ def test_calculate_daily_interest_applies_change_after_monthly_events() -> None:
     assert may1["daily_interest"] == pytest.approx(round(10022.8 * 3.65 / 100 / 365, 2))
 
 
+def test_calculate_daily_interest_normalizes_balance_change_timestamps() -> None:
+    """Changes with a time component apply on their calendar day."""
+    data = _rate_df([("2024-01-01", 3.65)])
+    result = calculate_daily_interest(
+        principal=1000.0,
+        data=data,
+        start_date="2024-01-01",
+        end_date="2024-01-03",
+        day_count=365,
+        tax_rate=0.0,
+        balance_changes=[
+            ("2024-01-02 14:30:00", 100.0),
+            (pd.Timestamp("2024-01-03 08:15:00"), -50.0),
+        ],
+    )
+
+    jan1 = result.loc[pd.Timestamp("2024-01-01")]
+    jan2 = result.loc[pd.Timestamp("2024-01-02")]
+    jan3 = result.loc[pd.Timestamp("2024-01-03")]
+
+    assert jan1["balance_change"] == 0.0
+    assert jan1["balance"] == 1000.0
+    assert jan2["balance_change"] == 100.0
+    assert jan2["balance"] == 1100.0
+    assert jan3["balance_change"] == -50.0
+    assert jan3["balance"] == 1050.0
+
+
+def test_calculate_daily_interest_clamps_monthly_events_to_last_day() -> None:
+    """Day-31 events are applied on the last day of shorter months."""
+    data = _rate_df([("2025-01-01", 3.65)])
+    result = calculate_daily_interest(
+        principal=1000.0,
+        data=data,
+        start_date="2025-01-01",
+        end_date="2025-03-01",
+        day_count=365,
+        tax_rate=0.0,
+        withdrawal_amount=100.0,
+        withdrawal_day=31,
+        deposit_amount=50.0,
+        deposit_day=31,
+    )
+
+    for day in ("2025-01-30", "2025-02-27", "2025-03-01"):
+        row = result.loc[pd.Timestamp(day)]
+        assert row["withdrawal"] == 0.0
+        assert row["deposit"] == 0.0
+
+    jan31 = result.loc[pd.Timestamp("2025-01-31")]
+    assert jan31["withdrawal"] == 100.0
+    assert jan31["deposit"] == 50.0
+    assert jan31["balance"] == 950.0
+
+    feb28 = result.loc[pd.Timestamp("2025-02-28")]
+    assert feb28["withdrawal"] == 100.0
+    assert feb28["deposit"] == 50.0
+    assert feb28["balance"] == pytest.approx(903.1)
+
+
 @pytest.mark.parametrize(
     ("change", "message"),
     [

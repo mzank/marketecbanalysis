@@ -51,7 +51,7 @@ These plots can be displayed interactively or saved to disk via the Python API.
 
 ## ECB Deposit Rates & Interest
 
-The toolkit can load the ECB deposit facility rate (ECB Data Portal, `FM.D.U2.EUR.4F.KR.DFR.LEV` by default) and compute accrued interest on a cash balance.
+The toolkit can load the ECB deposit facility rate (ECB Data Portal series `FM/D.U2.EUR.4F.KR.DFR.LEV` by default) and compute accrued interest on a cash balance.
 
 - **Source & caching**: `DepositRateSeries.fetch()` downloads CSV data from the ECB Data Portal (`format=csvdata`) and stores it in `cache_history/` as Parquet via a `CacheManager`. Cache keys are URL-specific (`ecb_deposit_facility_rate_<hash>`), so different series URLs do not collide.
 - **Freshness**: ECB freshness is based on cache file age (`is_cache_file_fresh` / mtime) and `CACHE_MAX_AGE` (default: 1 day). This differs from asset prices, whose freshness is based on the newest cached observation relative to the latest business day (`is_price_data_fresh`).
