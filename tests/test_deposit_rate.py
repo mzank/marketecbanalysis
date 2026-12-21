@@ -134,6 +134,64 @@ def test_calculate_daily_interest_month_start_credits_before_withdrawal() -> Non
     assert may1["cumulative_withdrawals"] == 1000.0
 
 
+def test_calculate_daily_interest_applies_monthly_deposit_before_interest() -> None:
+    """Monthly deposit increases balance before that day's interest is accrued."""
+    data = _rate_df([("2024-01-01", 3.65)])
+    result = calculate_daily_interest(
+        principal=1000.0,
+        data=data,
+        start_date="2024-01-01",
+        end_date="2024-02-01",
+        day_count=365,
+        tax_rate=0.0,
+        deposit_amount=100.0,
+        deposit_day=15,
+    )
+
+    day14 = result.loc[pd.Timestamp("2024-01-14")]
+    day15 = result.loc[pd.Timestamp("2024-01-15")]
+    feb1 = result.loc[pd.Timestamp("2024-02-01")]
+
+    assert day14["deposit"] == 0.0
+    assert day14["balance"] == 1000.0
+    assert day14["cumulative_deposits"] == 0.0
+
+    assert day15["deposit"] == 100.0
+    assert day15["balance"] == 1100.0
+    assert day15["daily_interest"] == pytest.approx(round(1100.0 * 3.65 / 100 / 365, 2))
+    assert day15["cumulative_deposits"] == 100.0
+
+    assert feb1["deposit"] == 0.0
+    assert feb1["cumulative_deposits"] == 100.0
+
+
+def test_calculate_daily_interest_applies_deposit_after_withdrawal_on_same_day() -> (
+    None
+):
+    """On a shared day, withdrawal is applied before deposit and interest."""
+    data = _rate_df([("2024-01-01", 3.65)])
+    result = calculate_daily_interest(
+        principal=1000.0,
+        data=data,
+        start_date="2024-01-01",
+        end_date="2024-01-01",
+        day_count=365,
+        tax_rate=0.0,
+        withdrawal_amount=200.0,
+        withdrawal_day=1,
+        deposit_amount=50.0,
+        deposit_day=1,
+    )
+
+    jan1 = result.loc[pd.Timestamp("2024-01-01")]
+    assert jan1["withdrawal"] == 200.0
+    assert jan1["deposit"] == 50.0
+    assert jan1["balance"] == 850.0
+    assert jan1["daily_interest"] == pytest.approx(round(850.0 * 3.65 / 100 / 365, 2))
+    assert jan1["cumulative_withdrawals"] == 200.0
+    assert jan1["cumulative_deposits"] == 50.0
+
+
 def test_calculate_daily_interest_applies_positive_change_before_interest() -> None:
     """Deposits increase the balance before that day's interest is accrued."""
     data = _rate_df([("2024-01-01", 3.65)])
@@ -329,11 +387,13 @@ def test_calculate_daily_interest_returns_expected_schema_and_rounding() -> None
         "daily_interest",
         "tax",
         "withdrawal",
+        "deposit",
         "balance_change",
         "balance",
         "cumulative_interest",
         "cumulative_tax",
         "cumulative_withdrawals",
+        "cumulative_deposits",
         "net_interest",
     ]
     assert len(result) == 3
@@ -344,11 +404,13 @@ def test_calculate_daily_interest_returns_expected_schema_and_rounding() -> None
         "daily_interest",
         "tax",
         "withdrawal",
+        "deposit",
         "balance_change",
         "balance",
         "cumulative_interest",
         "cumulative_tax",
         "cumulative_withdrawals",
+        "cumulative_deposits",
         "net_interest",
     ]
     for column in money_columns:
@@ -367,6 +429,9 @@ def test_calculate_daily_interest_returns_expected_schema_and_rounding() -> None
         ({"withdrawal_amount": -1}, "withdrawal_amount must be non-negative"),
         ({"withdrawal_day": 0}, "withdrawal_day must be between 1 and 31"),
         ({"withdrawal_day": 32}, "withdrawal_day must be between 1 and 31"),
+        ({"deposit_amount": -1}, "deposit_amount must be non-negative"),
+        ({"deposit_day": 0}, "deposit_day must be between 1 and 31"),
+        ({"deposit_day": 32}, "deposit_day must be between 1 and 31"),
     ],
 )
 def test_calculate_daily_interest_rejects_invalid_inputs(
@@ -383,6 +448,8 @@ def test_calculate_daily_interest_rejects_invalid_inputs(
         "tax_rate": 0.25,
         "withdrawal_amount": 0.0,
         "withdrawal_day": 20,
+        "deposit_amount": 0.0,
+        "deposit_day": 1,
     }
     base.update(kwargs)
 

@@ -45,6 +45,7 @@ Financial asset and ECB deposit-rate analysis toolkit for Python.
 - Deposit interest calculation:
   - Daily accrued interest
   - Monthly crediting with tax
+  - Optional monthly deposits
   - Optional monthly withdrawals
   - One-off dated balance changes
 - Multi-panel asset visualization
@@ -214,7 +215,7 @@ sp500.plot_asset_stats(
 
 ## ECB Deposit Interest Examples
 
-Both scenarios start by loading the ECB deposit facility rate series:
+Both scenarios start by loading the ECB deposit facility rate series. The calculation also supports optional recurring deposits via `deposit_amount` and `deposit_day` (default day 1); deposits are applied before that day's interest and appear in the `deposit` and `cumulative_deposits` columns.
 
 ```python
 from marketecbanalysis import (
