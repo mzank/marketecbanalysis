@@ -6,10 +6,15 @@ daily accrual, monthly crediting/taxing, withdrawals, one-off balance
 changes, rate normalization, output schema, and input validation.
 """
 
+from typing import cast
+
 import pandas as pd
 import pytest
 
-from marketecbanalysis.deposit_rate import calculate_daily_interest
+from marketecbanalysis.deposit_rate import (
+    _add_prior_month_columns,
+    calculate_daily_interest,
+)
 
 
 def _rate_df(rows: list[tuple[str, float | str]]) -> pd.DataFrame:
@@ -367,6 +372,42 @@ def test_calculate_daily_interest_uses_last_duplicate_rate_and_ignores_invalid_r
 
     assert len(result) == 1
     assert result.loc[pd.Timestamp("2024-01-01"), "rate"] == 4.0
+
+
+def test_prior_month_columns_report_net_interest_and_cash_flows() -> None:
+    """Month-start rows expose prior-month net interest and cash flows."""
+    data = _rate_df([("2024-01-01", 3.65)])
+    result = calculate_daily_interest(
+        principal=1000.0,
+        data=data,
+        start_date="2024-01-01",
+        end_date="2024-02-01",
+        day_count=365,
+        tax_rate=0.25,
+        deposit_amount=100.0,
+        deposit_day=15,
+        withdrawal_amount=50.0,
+        withdrawal_day=20,
+        balance_changes=[("2024-01-25", 25.0), ("2024-01-26", -10.0)],
+    )
+
+    enriched = _add_prior_month_columns(result)
+    february = enriched.loc[pd.Timestamp("2024-02-01")]
+    expected_tax = cast(float, result.loc[pd.Timestamp("2024-02-01"), "tax"])
+    expected_gross = cast(
+        float, result.loc[pd.Timestamp("2024-01-31"), "cumulative_interest"]
+    )
+
+    assert february["prior_month_net_interest"] == pytest.approx(
+        round(expected_gross - expected_tax, 2)
+    )
+    assert february["prior_month_deposits"] == 125.0
+    assert february["prior_month_withdrawals"] == 60.0
+
+    january = enriched.loc[pd.Timestamp("2024-01-01")]
+    assert january["prior_month_net_interest"] == 0.0
+    assert january["prior_month_deposits"] == 0.0
+    assert january["prior_month_withdrawals"] == 0.0
 
 
 def test_calculate_daily_interest_returns_expected_schema_and_rounding() -> None:

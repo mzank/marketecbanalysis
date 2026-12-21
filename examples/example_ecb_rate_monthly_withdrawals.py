@@ -10,7 +10,9 @@ The script performs the following steps:
 1. Configures the calculation parameters.
 2. Downloads and caches ECB deposit facility rate data.
 3. Prints the latest available ECB deposit rate.
-4. Prints month-start balances and a period summary.
+4. Prints month-start balances with prior-month interest and
+   cash flows, cumulative monthly deposits/withdrawals, and a
+   period summary.
 
 Output is printed to stdout.
 """

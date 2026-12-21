@@ -217,6 +217,8 @@ sp500.plot_asset_stats(
 
 Both scenarios start by loading the ECB deposit facility rate series. The calculation also supports optional recurring deposits via `deposit_amount` and `deposit_day` (default day 1); deposits are applied before that day's interest and appear in the `deposit` and `cumulative_deposits` columns.
 
+The `print_month_starts()` and `print_period_summary()` tables include the prior month's net interest credited (`Net int. added`) and its deposits and withdrawals (`Deposits (prev)`, `Withdrawals (prev)`). One-off `balance_changes` are counted as deposits or withdrawals in those columns. `Dep. cum. (monthly)` and `Wd. cum. (monthly)` show cumulative recurring monthly deposits and withdrawals only; one-off `balance_changes` are excluded from those cumulative columns.
+
 ```python
 from marketecbanalysis import (
     CacheManager,

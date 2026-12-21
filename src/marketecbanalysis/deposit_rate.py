@@ -6,6 +6,7 @@ caching, and access to the ECB deposit facility rate series.
 """
 
 import math
+from collections.abc import Sequence
 from hashlib import sha256
 from io import StringIO
 
@@ -127,25 +128,98 @@ class DepositRateSeries:
         return self.df
 
 
+def _add_prior_month_columns(data: pd.DataFrame) -> pd.DataFrame:
+    """Add prior-month interest and cash-flow columns for month-start reports."""
+    enriched = data.copy()
+    for column in (
+        "prior_month_net_interest",
+        "prior_month_deposits",
+        "prior_month_withdrawals",
+    ):
+        enriched[column] = 0.0
+    if "cumulative_deposits" not in enriched.columns:
+        enriched["cumulative_deposits"] = 0.0
+    if enriched.empty:
+        return enriched
+
+    index = pd.DatetimeIndex(enriched.index)
+    cumulative = (
+        enriched["cumulative_interest"]
+        if "cumulative_interest" in enriched.columns
+        else pd.Series(0.0, index=index)
+    )
+    tax = enriched["tax"] if "tax" in enriched.columns else pd.Series(0.0, index=index)
+    deposits = (
+        enriched["deposit"]
+        if "deposit" in enriched.columns
+        else pd.Series(0.0, index=index)
+    )
+    withdrawals = (
+        enriched["withdrawal"]
+        if "withdrawal" in enriched.columns
+        else pd.Series(0.0, index=index)
+    )
+    balance_changes = (
+        enriched["balance_change"]
+        if "balance_change" in enriched.columns
+        else pd.Series(0.0, index=index)
+    )
+
+    for date in index[index.day == 1]:
+        previous_start = date - pd.offsets.MonthBegin(1)
+        previous_end = date - pd.Timedelta(days=1)
+        previous_mask = (index >= previous_start) & (index <= previous_end)
+        if not previous_mask.any():
+            continue
+
+        before_start = index < previous_start
+        start_interest = (
+            float(cumulative.loc[before_start].iloc[-1]) if before_start.any() else 0.0
+        )
+        end_interest = float(cumulative.loc[previous_mask].iloc[-1])
+        net_interest = round(
+            round(end_interest - start_interest, 2) - float(tax.loc[date]), 2
+        )
+
+        prior_deposits = float(deposits.loc[previous_mask].sum()) + float(
+            balance_changes.loc[previous_mask].clip(lower=0).sum()
+        )
+        prior_withdrawals = float(withdrawals.loc[previous_mask].sum()) + float(
+            -balance_changes.loc[previous_mask].clip(upper=0).sum()
+        )
+
+        enriched.loc[date, "prior_month_net_interest"] = round(net_interest, 2)
+        enriched.loc[date, "prior_month_deposits"] = round(prior_deposits, 2)
+        enriched.loc[date, "prior_month_withdrawals"] = round(prior_withdrawals, 2)
+
+    return enriched
+
+
 def _print_interest_table(data: pd.DataFrame, title: str) -> None:
     print(title)
     print(
-        f"{'Date':<12}{'Rate %':>8}{'Balance':>15}"
-        f"{'Interest':>15}{'Tax':>12}{'Withdrawn':>15}"
+        f"{'Date':<12}{'Balance':>15}{'Rate %':>8}"
+        f"{'Net int. added':>16}{'Int. cum.':>15}{'Tax cum.':>12}"
+        f"{'Deposits (prev)':>17}{'Withdrawals (prev)':>20}"
+        f"{'Dep. cum. (monthly)':>20}{'Wd. cum. (monthly)':>20}"
     )
     for date, row in data.iterrows():
         print(
             f"{date:%d.%m.%Y}  "
-            f"{row['rate']:>8.2f}"
             f"{row['balance']:>15,.2f}"
+            f"{row['rate']:>8.2f}"
+            f"{row['prior_month_net_interest']:>16,.2f}"
             f"{row['cumulative_interest']:>15,.2f}"
             f"{row['cumulative_tax']:>12,.2f}"
-            f"{row['cumulative_withdrawals']:>15,.2f}"
+            f"{row['prior_month_deposits']:>17,.2f}"
+            f"{row['prior_month_withdrawals']:>20,.2f}"
+            f"{row['cumulative_deposits']:>20,.2f}"
+            f"{row['cumulative_withdrawals']:>20,.2f}"
         )
 
 
 def print_period_summary(data: pd.DataFrame) -> None:
-    """Print the start, end, and 1 January / 1 July state for the period."""
+    """Print start/end and 1 January / 1 July states with prior-month totals."""
     if data.empty:
         print("No data in the period.")
         return
@@ -155,24 +229,25 @@ def print_period_summary(data: pd.DataFrame) -> None:
     selected = [index[0], *index[mask], index[-1]]
     # Keep chronological order and avoid duplicates when the start or end date
     # itself falls on 1 January or 1 July.
-    state = data.loc[list(dict.fromkeys(selected))]
+    state = _add_prior_month_columns(data).loc[list(dict.fromkeys(selected))]
 
     _print_interest_table(state, "State at start/end and on 1 January / 1 July")
 
 
 def print_month_starts(data: pd.DataFrame) -> None:
-    """Print the state on the first day of every month in the period."""
+    """Print each month's first day with prior-month interest and cash flows."""
     if data.empty:
         print("No data in the period.")
         return
 
     index = pd.DatetimeIndex(data.index)
-    month_starts = data[index.day == 1]
+    month_starts = index[index.day == 1]
     if month_starts.empty:
         print("No first days of a month in the period.")
         return
 
-    _print_interest_table(month_starts, "State on the first day of each month")
+    state = _add_prior_month_columns(data).loc[month_starts]
+    _print_interest_table(state, "State on the first day of each month")
 
 
 def calculate_daily_interest(
@@ -186,7 +261,7 @@ def calculate_daily_interest(
     withdrawal_day: int = 20,
     deposit_amount: float = 0.0,
     deposit_day: int = 1,
-    balance_changes: list[tuple[TimestampConvertibleTypes, float]] | None = None,
+    balance_changes: Sequence[tuple[TimestampConvertibleTypes, float]] | None = None,
 ) -> pd.DataFrame:
     """Compound the daily interest on a principal over a period.
 
@@ -239,7 +314,7 @@ def calculate_daily_interest(
         Amount added to the balance each month.
     deposit_day : int, default 1
         Day of the month on which the deposit is made.
-    balance_changes : list of (date, amount) tuples, optional
+    balance_changes : sequence of (date, amount) tuples, optional
         One-off changes to the balance. Positive amounts are added,
         negative amounts reduce the balance. Entries for the same date
         are summed; dates outside the period are ignored. A negative
