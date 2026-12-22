@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "marketecbanalysis"
-version = "0.2.1"
+version = "0.3.0"
 description = "Financial asset and ECB deposit-rate analysis toolkit"
 readme = "README.md"
 authors = [{ name = "Marco Zank" }]

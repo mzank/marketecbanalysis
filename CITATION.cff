@@ -6,6 +6,6 @@ authors:
     given-names: Marco
 title: "marketecbanalysis"
 # Keep in sync with pyproject.toml (enforced by tests/test_version.py and .github/workflows/release.yml).
-version: 0.2.1
+version: 0.3.0
 license: Apache-2.0
 repository-code: https://github.com/mzank/marketecbanalysis
