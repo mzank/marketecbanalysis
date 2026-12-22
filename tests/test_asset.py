@@ -57,7 +57,7 @@ def mock_cache_manager() -> MagicMock:
     """Mocked cache manager with explicit spec-like safety."""
     cm = MagicMock()
     cm.load.return_value = None
-    cm.is_fresh.return_value = True
+    cm.is_price_data_fresh.return_value = True
     cm.save.return_value = None
     return cm
 

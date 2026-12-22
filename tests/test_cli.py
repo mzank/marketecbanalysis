@@ -183,10 +183,13 @@ def _interest_result_df() -> pd.DataFrame:
             "daily_interest": [0.1] * 5,
             "tax": [0.0, 0.0, 1.0, 2.0, 0.0],
             "withdrawal": [0.0] * 5,
+            "deposit": [0.0] * 5,
+            "balance_change": [0.0] * 5,
             "balance": [1000.0, 1001.5, 1100.0, 1200.0, 1201.0],
             "cumulative_interest": [1.0, 2.0, 10.0, 20.0, 21.0],
             "cumulative_tax": [0.0, 0.0, 2.5, 5.0, 5.0],
             "cumulative_withdrawals": [0.0, 0.0, 100.0, 200.0, 200.0],
+            "cumulative_deposits": [0.0] * 5,
             "net_interest": [1.0, 2.0, 7.5, 15.0, 16.0],
         },
         index=index,
@@ -207,6 +210,51 @@ def test_print_month_starts_prints_first_day_rows(
     assert "15.01.2024" not in out
     assert "10.07.2024" not in out
     assert "1,100.00" in out
+
+    lines = out.splitlines()
+    title_index = lines.index("State on the first day of each month")
+    note_index = lines.index(
+        "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+        "values based on the previous month, i.e., 1 month only."
+    )
+    header_index = next(i for i, line in enumerate(lines) if line.startswith("Date"))
+    assert title_index < note_index < header_index
+
+    header = lines[header_index]
+    expected_headers = [
+        "Date",
+        "Balance",
+        "Rate %",
+        "Net int. added",
+        "Int. cum.",
+        "Tax cum.",
+        "Deposits (prev)",
+        "Withdrawals (prev)",
+        "Dep. cum. (monthly)",
+        "Wd. cum. (monthly)",
+    ]
+    positions = [header.index(column) for column in expected_headers]
+    assert positions == sorted(positions)
+
+    february = next(line for line in out.splitlines() if line.startswith("01.02.2024"))
+    expected_values = [
+        f"{1100.0:>15,.2f}",
+        f"{3.5:>8.2f}",
+        f"{1.0:>16,.2f}",
+        f"{10.0:>15,.2f}",
+        f"{2.5:>12,.2f}",
+        f"{0.0:>17,.2f}",
+        f"{0.0:>20,.2f}",
+        f"{0.0:>20,.2f}",
+        f"{100.0:>20,.2f}",
+    ]
+    value_positions = []
+    offset = 0
+    for value in expected_values:
+        position = february.index(value, offset)
+        value_positions.append(position)
+        offset = position + len(value)
+    assert value_positions == sorted(value_positions)
 
 
 def test_print_month_starts_handles_empty(capsys: pytest.CaptureFixture[str]) -> None:
@@ -237,6 +285,16 @@ def test_print_period_summary_prints_start_jan_jul_end_without_duplicates(
 
     out = capsys.readouterr().out
     assert "State at start/end and on 1 January / 1 July" in out
+
+    lines = out.splitlines()
+    title_index = lines.index("State at start/end and on 1 January / 1 July")
+    note_index = lines.index(
+        "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+        "values based on the previous month, i.e., 1 month only."
+    )
+    header_index = next(i for i, line in enumerate(lines) if line.startswith("Date"))
+    assert title_index < note_index < header_index
+
     # Start is also Jan 1, so it must not be duplicated.
     assert out.count("01.01.2024") == 1
     assert out.count("01.07.2024") == 1

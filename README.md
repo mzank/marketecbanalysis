@@ -21,6 +21,7 @@ Financial asset and ECB deposit-rate analysis toolkit for Python.
 - [Installation](#installation)
 - [Command Line Usage (CLI)](#command-line-usage-cli)
 - [Python API Example](#python-api-example)
+- [ECB Deposit Interest Examples](#ecb-deposit-interest-examples)
 - [Frequency Parameter](#frequency-parameter)
 - [Generated Plots](#generated-plots)
 - [Project Structure](#project-structure)
@@ -44,7 +45,9 @@ Financial asset and ECB deposit-rate analysis toolkit for Python.
 - Deposit interest calculation:
   - Daily accrued interest
   - Monthly crediting with tax
+  - Optional monthly deposits
   - Optional monthly withdrawals
+  - One-off dated balance changes
 - Multi-panel asset visualization
 - Concurrent data fetching
 
@@ -68,11 +71,11 @@ The caching behavior is controlled by constants in `src/marketecbanalysis/config
 
 ECB deposit-rate settings:
 
-| Setting            | Default                                           | Description                          |
-| ------------------ | ------------------------------------------------- | ------------------------------------ |
-| `DEPOSIT_RATE_URL` | ECB Data Portal `FM.D.U2.EUR.4F.KR.DFR.LEV`      | ECB deposit facility rate series URL |
-| `REQUEST_TIMEOUT`  | `30.0`                                            | HTTP timeout in seconds              |
-| `ECB_CACHE_NAME`   | `"ecb_deposit_facility_rate"`                     | Cache key base for ECB data          |
+| Setting            | Default                                                                 | Description                          |
+| ------------------ | ----------------------------------------------------------------------- | ------------------------------------ |
+| `DEPOSIT_RATE_URL` | `https://data-api.ecb.europa.eu/service/data/FM/D.U2.EUR.4F.KR.DFR.LEV` | ECB deposit facility rate series URL |
+| `REQUEST_TIMEOUT`  | `30.0`                                                                  | HTTP timeout in seconds              |
+| `ECB_CACHE_NAME`   | `"ecb_deposit_facility_rate"`                                           | Cache key base for ECB data          |
 
 *Note:* `MAX_WORKERS` controls the maximum number of concurrent threads when fetching data from Yahoo Finance, improving speed for multiple assets.
 
@@ -210,7 +213,11 @@ sp500.plot_asset_stats(
 )
 ```
 
-## ECB Deposit Rate Example
+## ECB Deposit Interest Examples
+
+Both scenarios start by loading the ECB deposit facility rate series. The calculation also supports optional recurring deposits via `deposit_amount` and `deposit_day` (default day 1); deposits are applied before that day's interest and appear in the `deposit` and `cumulative_deposits` columns.
+
+The `print_month_starts()` and `print_period_summary()` tables include the prior month's net interest credited (`Net int. added`) and its deposits and withdrawals (`Deposits (prev)`, `Withdrawals (prev)`). One-off `balance_changes` are counted as deposits or withdrawals in those columns. `Dep. cum. (monthly)` and `Wd. cum. (monthly)` show cumulative recurring monthly deposits and withdrawals only; one-off `balance_changes` are excluded from those cumulative columns.
 
 ```python
 from marketecbanalysis import (
@@ -228,7 +235,13 @@ series = DepositRateSeries(
     cache_manager=CacheManager(),
 )
 series.fetch()
+```
 
+### Principal with monthly withdrawals
+
+This scenario starts with a principal and withdraws a fixed amount on the configured day of each month:
+
+```python
 if series.df is None:
     print("No ECB deposit rate data available.")
 else:
@@ -244,7 +257,34 @@ else:
     print_period_summary(result)
 ```
 
-See `examples/example_ecb_rate.py` for a complete runnable script.
+See `examples/example_ecb_rate_monthly_withdrawals.py` for a complete runnable script.
+
+### Transaction account with dated balance changes
+
+This scenario starts with an opening balance, has no recurring monthly withdrawal, and applies one-off deposits and withdrawals on specific dates. Each day's interest is calculated after that day's balance change:
+
+```python
+if series.df is None:
+    print("No ECB deposit rate data available.")
+else:
+    result = calculate_daily_interest(
+        principal=3_712.02,
+        data=series.df,
+        start_date="2026-01-01",
+        end_date="2026-12-19",
+        withdrawal_amount=0.0,
+        balance_changes=[
+            ("2026-04-03", -8.61),  # withdrawal
+            ("2026-06-04", -283.54),  # withdrawal
+            ("2026-06-15", 557.07),  # deposit
+        ],
+    )
+
+    print_month_starts(result)
+    print_period_summary(result)
+```
+
+See `examples/example_ecb_rate_transaction_account.py` for a complete runnable script.
 
 ## Frequency Parameter
 
@@ -302,7 +342,8 @@ marketecbanalysis/
 │   └── index.md
 │
 ├── examples/
-│   ├── example_ecb_rate.py
+│   ├── example_ecb_rate_monthly_withdrawals.py
+│   ├── example_ecb_rate_transaction_account.py
 │   └── example_sp500_vs_bitcoin.py
 │
 ├── src/

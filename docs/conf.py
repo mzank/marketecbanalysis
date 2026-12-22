@@ -29,5 +29,7 @@ autodoc2_output_dir = "apidocs"
 nitpick_ignore = [
     ("py:class", "pandas.DataFrame"),
     ("py:class", "pandas.Series"),
+    ("py:class", "pandas.Timestamp"),
+    ("py:class", "collections.abc.Sequence"),
     ("py:class", "pandas._typing.TimestampConvertibleTypes"),
 ]

@@ -1,16 +1,19 @@
 """
-Example script: ECB deposit facility interest calculation.
+Example script: ECB deposit interest for a transaction account.
 
 This example demonstrates how to use the ``marketecbanalysis`` package
-to load ECB deposit facility rate data, compute accrued interest over
-a configured period, and print interest summaries.
+to load ECB deposit facility rate data, compute accrued interest on an
+opening balance with one-off dated deposits and withdrawals, and print
+interest summaries. No recurring monthly withdrawal is configured.
 
 The script performs the following steps:
 
-1. Configures the calculation parameters.
+1. Configures the opening balance, period, and dated balance changes.
 2. Downloads and caches ECB deposit facility rate data.
 3. Prints the latest available ECB deposit rate.
-4. Prints month-start balances and a period summary.
+4. Prints month-start balances with prior-month interest and
+   cash flows, cumulative monthly deposits/withdrawals, and a
+   period summary.
 
 Output is printed to stdout.
 """
@@ -37,16 +40,24 @@ def print_latest_rate(data: pd.DataFrame) -> None:
 
 def main() -> None:
     """
-    Run an ECB deposit facility interest calculation.
+    Run an ECB deposit interest calculation for a transaction account.
 
-    The function loads ECB deposit rate data, computes daily accrued
-    interest for the configured principal and period, and prints summary
-    tables including tax and withdrawals.
+    The function loads ECB deposit rate data, starts from the configured
+    opening balance, applies one-off balance changes on their dates, and
+    computes daily accrued interest and summary tables including tax.
+    There is no recurring monthly withdrawal.
     """
-    principal = 67_500.0
-    start_date = "2022-08-06"
-    end_date = "2027-04-19"
-    withdrawal_amount = 1250.0
+    # Opening balance resulting from earlier account activity.
+    principal = 3_712.02
+    start_date = "2026-01-01"
+    end_date = "2026-12-19"
+    # No recurring monthly withdrawal; use balance_changes for postings.
+    withdrawal_amount = 0.0
+    balance_changes = [
+        ("2026-04-03", -8.61),  # withdrawal
+        ("2026-06-04", -283.54),  # withdrawal
+        ("2026-06-15", 557.07),  # deposit
+    ]
 
     series = DepositRateSeries(
         url=DEPOSIT_RATE_URL,
@@ -67,6 +78,7 @@ def main() -> None:
         start_date,
         end_date,
         withdrawal_amount=withdrawal_amount,
+        balance_changes=balance_changes,
     )
 
     print_month_starts(result)
