@@ -200,8 +200,23 @@ def _add_prior_month_columns(data: pd.DataFrame) -> pd.DataFrame:
     return enriched
 
 
-def _print_interest_table(data: pd.DataFrame, title: str) -> None:
+def _print_interest_table(
+    data: pd.DataFrame, title: str, note: str | None = None
+) -> None:
+    """Print the interest table with an optional note before the headings.
+
+    Parameters
+    ----------
+    data : pd.DataFrame
+        Rows to print.
+    title : str
+        Title printed above the table.
+    note : str | None, optional
+        Explanatory line printed between the title and column headings.
+    """
     print(title)
+    if note:
+        print(note)
     print(
         f"{'Date':<12}{'Balance':>15}{'Rate %':>8}"
         f"{'Net int. added':>16}{'Int. cum.':>15}{'Tax cum.':>12}"
@@ -224,7 +239,11 @@ def _print_interest_table(data: pd.DataFrame, title: str) -> None:
 
 
 def print_period_summary(data: pd.DataFrame) -> None:
-    """Print start/end and 1 January / 1 July states with prior-month totals."""
+    """Print start/end and 1 January / 1 July states with prior-month totals.
+
+    The output notes that ``Net int. added``, ``Deposits (prev)``, and
+    ``Withdrawals (prev)`` are values based on the previous month only.
+    """
     if data.empty:
         print("No data in the period.")
         return
@@ -236,11 +255,22 @@ def print_period_summary(data: pd.DataFrame) -> None:
     # itself falls on 1 January or 1 July.
     state = _add_prior_month_columns(data).loc[list(dict.fromkeys(selected))]
 
-    _print_interest_table(state, "State at start/end and on 1 January / 1 July")
+    _print_interest_table(
+        state,
+        "State at start/end and on 1 January / 1 July",
+        note=(
+            "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+            "values based on the previous month, i.e., 1 month only."
+        ),
+    )
 
 
 def print_month_starts(data: pd.DataFrame) -> None:
-    """Print each month's first day with prior-month interest and cash flows."""
+    """Print each month's first day with prior-month interest and cash flows.
+
+    The output notes that ``Net int. added``, ``Deposits (prev)``, and
+    ``Withdrawals (prev)`` are values based on the previous month only.
+    """
     if data.empty:
         print("No data in the period.")
         return
@@ -252,7 +282,14 @@ def print_month_starts(data: pd.DataFrame) -> None:
         return
 
     state = _add_prior_month_columns(data).loc[month_starts]
-    _print_interest_table(state, "State on the first day of each month")
+    _print_interest_table(
+        state,
+        "State on the first day of each month",
+        note=(
+            "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+            "values based on the previous month, i.e., 1 month only."
+        ),
+    )
 
 
 def calculate_daily_interest(

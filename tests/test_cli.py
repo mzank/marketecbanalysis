@@ -211,7 +211,16 @@ def test_print_month_starts_prints_first_day_rows(
     assert "10.07.2024" not in out
     assert "1,100.00" in out
 
-    header = next(line for line in out.splitlines() if line.startswith("Date"))
+    lines = out.splitlines()
+    title_index = lines.index("State on the first day of each month")
+    note_index = lines.index(
+        "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+        "values based on the previous month, i.e., 1 month only."
+    )
+    header_index = next(i for i, line in enumerate(lines) if line.startswith("Date"))
+    assert title_index < note_index < header_index
+
+    header = lines[header_index]
     expected_headers = [
         "Date",
         "Balance",
@@ -276,6 +285,16 @@ def test_print_period_summary_prints_start_jan_jul_end_without_duplicates(
 
     out = capsys.readouterr().out
     assert "State at start/end and on 1 January / 1 July" in out
+
+    lines = out.splitlines()
+    title_index = lines.index("State at start/end and on 1 January / 1 July")
+    note_index = lines.index(
+        "'Net int. added', 'Deposits (prev)', and 'Withdrawals (prev)' are "
+        "values based on the previous month, i.e., 1 month only."
+    )
+    header_index = next(i for i, line in enumerate(lines) if line.startswith("Date"))
+    assert title_index < note_index < header_index
+
     # Start is also Jan 1, so it must not be duplicated.
     assert out.count("01.01.2024") == 1
     assert out.count("01.07.2024") == 1
